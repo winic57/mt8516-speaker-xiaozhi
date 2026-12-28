@@ -1,0 +1,113 @@
+{
+  "name": "dingdong-xiaozhi-0.13.0-dingdong.1",
+  "format": "source + sanitized resources/scripts + generated binaries",
+  "created_utc": "2026-12-27T13:55:01Z",
+  "version": "0.13.0-dingdong.1",
+  "webui_version": "0.2.7-dingdong.1",
+  "source_snapshot_commit": "880bc88f90eafe03fa275f013e9970559c77ff62",
+  "snapshot_worktree_clean_for_tracked_files": true,
+  "project_license": "NOT SELECTED — see LICENSE-NOTE.md; package is a publication candidate pending maintainer license/asset review",
+  "included_files": 834,
+  "payload_bytes_uncompressed_excluding_manifest_and_checksum": 37931025,
+  "count_by_top_directory": {
+    "(root)": 9,
+    "bt": 3,
+    "deploy": 32,
+    "docs": 23,
+    "prebuilt": 4,
+    "scripts": 2,
+    "src": 129,
+    "third_party": 570,
+    "tools": 44,
+    "webui": 18
+  },
+  "bytes_by_top_directory": {
+    "(root)": 31636,
+    "bt": 23858,
+    "deploy": 2800785,
+    "docs": 274899,
+    "prebuilt": 2833014,
+    "scripts": 1394,
+    "src": 1200842,
+    "third_party": 30100885,
+    "tools": 488472,
+    "webui": 175240
+  },
+  "prebuilt_binaries": [
+    {
+      "path": "prebuilt/bin/bt_audio_helper",
+      "bytes": 67800,
+      "sha256": "c4bfe987d21ebb530028512b8f4851d204450de062f183f8a4cf64cd915f62d4",
+      "mode": "aarch64 Linux ELF, stripped, executable 0755"
+    },
+    {
+      "path": "prebuilt/bin/dingdong_webui",
+      "bytes": 312144,
+      "sha256": "049284d3bf1ac03653342f4deff453e5ce447cfee5bde35f64f59603b368264c",
+      "mode": "aarch64 Linux ELF, stripped, executable 0755"
+    },
+    {
+      "path": "prebuilt/bin/xiaozhi_aarch64",
+      "bytes": 2452200,
+      "sha256": "ecd5d8eaba752c47099bab42ff5d80bc275832c8ee1302d5c00d7f2616765cdb",
+      "mode": "aarch64 Linux ELF, stripped, executable 0755"
+    }
+  ],
+  "release_transforms": [
+    "No .git metadata or history in archive; fresh tree under one top-level directory.",
+    "Private backup, logs, evidence, proprietary vendor runtime libraries and vendor flashing binaries excluded.",
+    "Developer-specific paths changed to portable environment variables or neutral placeholders in release copies.",
+    "Development LAN addresses/MAC identifiers/activation code redacted in docs and example/test defaults (TEST-NET or loopback used in code examples/tests).",
+    "WebUI default HA address changed from private LAN IP to http://homeassistant.local:8123; WebUI was rebuilt from the sanitized staged source and stripped. The resulting ELF is identical in size/hash to the original because the resource is read at runtime / not embedded as raw text.",
+    "Added TFLM Apache-2.0 license text, project license note, third-party notices, README, manifest and checksum list."
+  ],
+  "known_binary_string_note": "The prebuilt core embeds TensorFlow Lite Micro diagnostic source paths (D:/dingdongtop/voice/esphome-sat/vendor/...) from the vendor static archive. They contain no OS username, credentials, LAN identifier or token; binary was not rebuilt to avoid changing tested runtime behavior.",
+  "excluded_from_archive": [
+    {
+      "pattern": ".git/",
+      "reason": "History may include backups/credentials and is not source deliverable."
+    },
+    {
+      "pattern": "backup/",
+      "reason": "Tracked original device /data backups, firmware artifacts, logs and SHA lists may contain Wi-Fi/pairing credentials; NEVER publish."
+    },
+    {
+      "pattern": "artifacts/",
+      "reason": "Raw captures/logs, audit notes, machine-specific manifests, original AirPlay binary bundle and untracked deploy-backup credentials."
+    },
+    {
+      "pattern": "deploy/vendor/",
+      "reason": "Proprietary vendor wake/VAD shared libraries and models; redistribution permission not established; obtain from authorized source."
+    },
+    {
+      "pattern": "tools/provision/evidence/",
+      "reason": "Device-specific delivery reports/JSON with machine identifiers and experiment records."
+    },
+    {
+      "pattern": "tools/provision/vendor/",
+      "reason": "Vendor LK/UBI flashing binaries/tools; redistribution permission not established."
+    },
+    {
+      "pattern": "artifacts/airplay-bundle.tar.gz",
+      "reason": "Third-party shairport-sync/Avahi/D-Bus/NQPTP binary bundle without complete corresponding sources/license set in this archive."
+    },
+    {
+      "pattern": "build/, .zig_cache/, webui/.zig_cache/, webui/build/obj, webui/build/gen",
+      "reason": "Compiler caches/intermediates; only selected stripped executables are included under prebuilt/bin."
+    },
+    {
+      "pattern": "bt/bt_audio_helper pre-strip development copy / bt syslib symlink tree",
+      "reason": "Generated executable included once under prebuilt/bin; syslib symlinks point to developer machine."
+    },
+    {
+      "pattern": "original README.md, README-src-0.4.0.md, Makefile",
+      "reason": "Obsolete versions/build entrypoints replaced by current snapshot README and tested build.sh/BT/WebUI scripts."
+    }
+  ],
+  "license_review_required": [
+    "Choose project-owned-code LICENSE before public release.",
+    "FAAD2 GPLv2 condition conflicts with permissive-only licensing of combined core binary; review or replace/obtain commercial license.",
+    "Confirm redistribution rights for DTLN model and audio prompt assets.",
+    "Provide third-party notices/source as required for TFLM/Opus/noise-c/FAAD2 when distributing binaries."
+  ]
+}

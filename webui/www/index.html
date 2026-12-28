@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>叮咚 mini2 · 融合终端控制台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>叮咚 mini2 <span class="sub">融合终端控制台</span></h1>
+    <div class="meta" id="meta">连接中…</div>
+  </div>
+  <div class="dot" id="dot" aria-label="设备在线状态"></div>
+</header>
+
+<nav class="quicknav" aria-label="页面导航">
+  <a href="#overall">总体功能</a>
+  <a href="#status">设备状态</a>
+  <a href="#quick">常用设置</a>
+  <a href="#voiceGroup">语音</a>
+  <a href="#mediaGroup">媒体</a>
+  <a href="#enhanceGroup">声纹/校准</a>
+  <a href="#systemGroup">系统</a>
+</nav>
+
+<main>
+
+  <section class="card act" id="activation" hidden>
+    <div class="label">激活码</div>
+    <div class="code" id="actCode">------</div>
+    <div class="hint" id="actHint">打开 xiaozhi.me，登录后输入上面的激活码</div>
+  </section>
+
+  <!-- ① 总体功能区：先告诉用户“有哪些能力、现在开没开” -->
+  <section class="card overview" id="overall">
+    <div class="section-head">
+      <div>
+        <h2>总体功能</h2>
+        <p class="section-lead">先在这里决定设备启用哪些能力。带开关的项目会写入设备配置，保存并重启后生效；AirPlay可即时切换。</p>
+      </div>
+      <span class="unsaved" id="ovHint">读取配置中…</span>
+    </div>
+
+    <div class="feature-group">
+      <div class="fg-title"><h3>语音助手</h3><span class="hint">默认两套都启用，可按唤醒词同时在线</span></div>
+      <div class="feature-grid">
+        <input type="hidden" name="xiaozhi" value="1">
+        <input type="hidden" name="esphome" value="1">
+        <input type="hidden" name="bt_proxy" value="0">
+        <input type="hidden" name="bt_speaker" value="1">
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="xiaozhi" aria-label="启用小智语音助手">
+          <span class="feature-text"><strong>小智</strong><small>说“小智小智”唤醒；通用问答与对话。</small></span>
+          <span class="state-pill" id="ovXiaozhi">—</span>
+        </label>
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="esphome" aria-label="启用ESPHome HA语音助手">
+          <span class="feature-text"><strong>ESPHome / HA 语音助手</strong><small>说“天猫精灵”唤醒；由 Home Assistant 处理本地说控与自动化。</small></span>
+          <span class="state-pill" id="ovEsphome">—</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="feature-group">
+      <div class="fg-title"><h3>媒体播放</h3><span class="hint">共享扬声器、主音量与对话压音</span></div>
+      <div class="feature-grid">
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="dlna" aria-label="启用DLNA投播">
+          <span class="feature-text"><strong>DLNA 投放</strong><small>手机、电脑把音乐投到叮咚播放。</small></span>
+          <span class="state-pill" id="ovDlna">—</span>
+        </label>
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="sendspin" aria-label="启用Sendspin推流">
+          <span class="feature-text"><strong>Sendspin（Music Assistant）</strong><small>由 Music Assistant 推送音乐并同步播放。</small></span>
+          <span class="state-pill" id="ovSendspin">—</span>
+        </label>
+        <div class="feature">
+          <button type="button" class="switch-btn" id="ovAirplay" role="switch" aria-checked="false" aria-label="切换AirPlay接收"></button>
+          <span class="feature-text"><strong>AirPlay 音乐接收</strong><small>苹果设备隔空投送到统一混音接收路，可设置开机自启。</small></span>
+          <span class="state-pill" id="ovAirplayState">—</span>
+        </div>
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="bt_speaker" aria-label="启用蓝牙音箱A2DP接收">
+          <span class="feature-text"><strong>蓝牙音箱（A2DP 接收）</strong><small>手机蓝牙连接本机放歌；原厂解码经FIFO进入统一混音，共用主音量、静音和对话压音。开启/关闭需重启生效。</small></span>
+          <span class="state-pill" id="ovBtSpeaker">—</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="feature-group">
+      <div class="fg-title"><h3>扩展能力</h3><span class="hint">实验能力，按需开启；默认关闭</span></div>
+      <div class="feature-grid">
+        <label class="feature">
+          <input class="switch" type="checkbox" data-cfg="bt_proxy" aria-label="启用蓝牙广播代理">
+          <span class="feature-text"><strong>蓝牙广播代理</strong><small>把温湿度等 BLE 广播转发给 HA；不抢 Wi-Fi，开启后需重启。</small></span>
+          <span class="state-pill" id="ovBt">—</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="feature-group">
+      <div class="fg-title"><h3>快捷操作</h3><span class="hint">这里放“要做一件事”的按钮，不是开关；操作后显示实时状态</span></div>
+      <div class="quick-actions">
+        <button type="button" class="action-btn" id="ovVpJump">
+          <span class="action-icon">声</span>
+          <span class="feature-text"><strong>声纹管理</strong><small>录入家人声纹、试识别或管理成员</small></span>
+          <span class="state-pill neutral" id="ovVp">—</span>
+        </button>
+        <button type="button" class="action-btn" id="ovCalibRun">
+          <span class="action-icon">校</span>
+          <span class="feature-text"><strong>开始声学校准</strong><small>播放2秒扫频并采集3.5秒；仅待机可执行</small></span>
+          <span class="state-pill neutral" id="ovCalibLive">—</span>
+        </button>
+        <button type="button" class="action-btn" id="ovLedJump">
+          <span class="action-icon">灯</span>
+          <span class="feature-text"><strong>灯环灯效设置</strong><small>待机固定灯效；随音乐律动尚未实现</small></span>
+          <span class="state-pill neutral" id="ovLed">—</span>
+        </button>
+        <button type="button" class="action-btn" id="ovAlarmJump">
+          <span class="action-icon">闹</span>
+          <span class="feature-text"><strong>本地闹钟</strong><small>添加、暂停或删除设备本地提醒</small></span>
+          <span class="state-pill neutral" id="ovAlarm">—</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ov-actions">
+      <span class="note-inline">修改总体开关后不会立即中断服务，确认无误再应用。</span>
+      <button type="button" id="ovSave" class="primary">应用功能设置并重启</button>
+    </div>
+  </section>
+
+  <!-- ② 状态区：只读、实时，快速回答“现在怎么样” -->
+  <section class="section-block" id="status">
+    <div class="section-head plain">
+      <div><h2>设备状态</h2><p class="section-lead">每秒自动刷新。绿色表示在线或正常，黄色表示需要留意。</p></div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">当前状态</div><div class="v" id="tState">—</div></div>
+      <div class="tile"><div class="k">主音量</div><div class="v" id="tVol">—</div></div>
+      <div class="tile"><div class="k">麦克风</div><div class="v" id="tMute">—</div></div>
+      <div class="tile"><div class="k">小智连接</div><div class="v" id="tNet">—</div></div>
+      <div class="tile"><div class="k">回声抑制 ERLE</div><div class="v" id="tErle">—</div></div>
+      <div class="tile"><div class="k">AEC 复位</div><div class="v" id="tReset">—</div></div>
+      <div class="tile"><div class="k">上行帧</div><div class="v" id="tFrames">—</div></div>
+      <div class="tile"><div class="k">当前会话</div><div class="v small" id="tSid">—</div></div>
+    </div>
+    <div class="card service-card">
+      <h3 class="subhead">各功能运行状态</h3>
+      <div class="service-status">
+        <div class="dlg"><span class="sk">ESPHome / HA</span><div class="txt" id="tEsp">—</div></div>
+        <div class="dlg"><span class="sk">DLNA</span><div class="txt" id="stDlna">—</div></div>
+        <div class="dlg"><span class="sk">Sendspin</span><div class="txt" id="ssState">—</div></div>
+    <div class="dlg"><span class="sk">AirPlay</span><div class="txt" id="tAir">—</div></div>
+    <div class="dlg"><span class="sk">蓝牙音箱</span><div class="txt" id="tBtAudio">—</div></div>
+        <div class="dlg"><span class="sk">灯环</span><div class="txt" id="stLed">—</div></div>
+      </div>
+      <div class="recent">
+        <h3 class="subhead">最近一轮对话</h3>
+        <div class="dlg"><span class="sk">你说</span><div class="txt" id="stt">—</div></div>
+        <div class="dlg"><span class="sk">它说</span><div class="txt" id="tts">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 常用设置：每天会动的控件放在细节之前 -->
+  <section class="card" id="quick">
+    <div class="section-head">
+      <div><h2>常用设置</h2><p class="section-lead">音量与静音实时生效，不需要重启。拖动音量后如需开机保持，请再到下方保存。</p></div>
+    </div>
+    <div class="quick-controls">
+      <div class="volbar">
+        <label for="volRange">主音量</label>
+        <input type="range" id="volRange" min="0" max="100" step="1" value="50">
+        <span class="volval" id="volVal">50</span>
+        <span class="msg" id="volMsg"></span>
+      </div>
+      <button type="button" id="quickMute">麦克风静音</button>
+    </div>
+  </section>
+
+  <!-- ④ 功能细节设置：按功能归组，可折叠 -->
+  <section class="section-block">
+    <div class="section-head plain">
+      <div><h2>功能细节设置</h2><p class="section-lead">按使用场景分组；修改后统一在底部保存。只有标注“需重启”的项目才会中断语音。</p></div>
+    </div>
+
+    <details class="card group" id="voiceGroup" open>
+      <summary>
+        <div><h3>语音助手与唤醒</h3><p>双助手路由、对话方式、唤醒提示音与退出词</p></div>
+        <span class="chev">收起</span>
+      </summary>
+      <div class="group-body">
+        <div class="block">
+          <div class="block-h">快速发起一轮</div>
+          <div class="row">
+            <button type="button" id="askXiaozhi" class="primary">让小智听一轮</button>
+            <button type="button" id="askEsphome">让 ESPHome 听一轮</button>
+            <span class="msg" id="askMsg"></span>
+          </div>
+          <p class="note">语音默认：说“小智小智”走小智，说“天猫精灵”走 ESPHome/HA；物理唤醒键默认走小智。路由与名称可在下方修改。</p>
+        </div>
+        <div class="block">
+          <div class="block-h">交互模式</div>
+          <div class="modes" id="modes"></div>
+          <p class="note" id="modeNote"></p>
+        </div>
+        <div class="block">
+          <div class="block-h">日常对话</div>
+          <div class="fields" id="common"></div>
+        </div>
+        <div class="block">
+          <div class="block-h">双助手路由与名称（需重启）</div>
+          <div class="fields" id="assistantFields"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card group" id="mediaGroup" open>
+      <summary>
+        <div><h3>媒体播放与电台</h3><p>AirPlay、DLNA、Sendspin 的详细参数与配对</p></div>
+        <span class="chev">收起</span>
+      </summary>
+      <div class="group-body">
+        <div class="block" id="airplayDetail">
+          <div class="block-h">AirPlay 音乐接收（即时生效）</div>
+          <div class="row">
+            <button type="button" id="airplayToggle">开启 AirPlay2 统一混音接收</button>
+            <button type="button" id="airplayAuto">开机自动接收：关</button>
+            <span class="msg" id="airplayMsg"></span>
+          </div>
+          <p class="note">AirPlay2 通过 FIFO 进入统一 audio_bus，与语音/其他媒体共享声卡、主音量和对话压音；开启后语音助手继续在线。资产压缩保存在设备 /data，运行时解压到 /tmp。</p>
+        </div>
+        <div class="block">
+          <div class="block-h">投放与推流参数（需重启）</div>
+          <div class="fields" id="dlna"></div>
+        </div>
+        <div class="subcard" id="sendspinCard">
+          <h3 class="subhead">Sendspin 配对信息</h3>
+          <div class="dlg"><span class="sk">配对码</span><div class="txt" id="ssToken">—</div></div>
+          <p class="note">配对码属于凭据，只在设备状态区/本机控制台按运行态显示；在 Music Assistant 的播放器设置里粘贴（或选择“信任未配对设备”）。</p>
+        </div>
+        <div class="subcard" id="radioCard">
+          <h3 class="subhead">HA 电台快捷播放</h3>
+          <div class="row">
+            <input type="url" id="haUrl" value="http://homeassistant.local:8123" placeholder="http://HA地址:8123" aria-label="HA 地址">
+            <input type="password" id="haToken" maxlength="4096" autocomplete="off" placeholder="HA 长期访问令牌（仅本标签页）" aria-label="HA 令牌">
+          </div>
+          <div class="row">
+            <input type="url" id="radioUrl" maxlength="1024" placeholder="http(s) 电台流地址（HA ffmpeg 需支持）" aria-label="电台流地址">
+          </div>
+          <div class="row">
+            <button type="button" id="radioCnrPlay" class="primary">播放 中国之声</button>
+            <button type="button" id="radioPlayCustom">播放输入地址</button>
+            <button type="button" id="radioHaStop">停止 HA 媒体</button>
+            <span class="msg" id="radioMsg"></span>
+          </div>
+          <p class="note">央广官方 HLS 由真实 HA ffmpeg 转成实时 WAV，经 ESPHome 媒体命令送入叮咚共享 Media 路；其他地址需 HA ffmpeg 能识别该直播流。地址与令牌只保存在本标签页 sessionStorage，由叮咚后端内存转发；不写配置/设备存储/日志，关闭标签页清除。仅支持局域网 http://HA地址:端口。</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="card group" id="enhanceGroup" open>
+      <summary>
+        <div><h3>声纹、声学校准与灯环</h3><p>个性化识别与声学测量；先看说明再操作</p></div>
+        <span class="chev">收起</span>
+      </summary>
+      <div class="group-body">
+        <div class="subcard" id="voiceprintCard">
+          <h3 class="subhead">声纹管理（本机）</h3>
+          <p class="note">填写真实姓名/称呼后录入，用于区分家庭成员；声纹仅保存在设备 /data，不上传。HA 只展示当前说话人与状态，不提供录入按钮。</p>
+          <div class="row">
+            <input type="text" id="vpName" maxlength="24" placeholder="姓名/称呼，例如：爸爸">
+            <button type="button" id="vpEnroll" class="primary">开始录入</button>
+            <button type="button" id="vpTest">试识别</button>
+            <span class="msg" id="vpMsg"></span>
+          </div>
+          <div class="dlg"><span class="sk">状态</span><div class="txt" id="vpStatus">—</div></div>
+          <div class="dlg"><span class="sk">当前识别</span><div class="txt" id="vpSpeaker">—</div></div>
+          <div id="vpList"><p class="note">加载中…</p></div>
+          <div class="row"><button type="button" id="vpClear" class="danger">清空全部声纹</button></div>
+        </div>
+
+        <div class="subcard" id="calibCard">
+          <h3 class="subhead">声学校准（本机测量）</h3>
+          <p class="note">仅在待机、未静音且无播放时运行。点“开始声学校准”后设备会播放2秒200Hz→4kHz扫频并采集原始8ch约3.5秒，请保持安静，不要同时说话或播放音乐。结果保存到设备 /data/xiaozhi/acoustic_calib.json，仅测量展示，不自动修改波束或AEC参数。</p>
+          <div class="row">
+            <button type="button" id="calibStart" class="primary">开始声学校准</button>
+            <span class="msg" id="calibMsg"></span>
+          </div>
+          <div class="dlg"><span class="sk">状态</span><div class="txt" id="calibStatus">—</div></div>
+          <div class="dlg"><span class="sk">结果</span><div class="txt result-text" id="calibResult">—</div></div>
+        </div>
+
+        <div class="subcard" id="ledCard">
+          <h3 class="subhead">灯环灯效</h3>
+          <p class="note">只控制空闲时的12颗RGB灯环。静音红灯、连接/聆听/说话/错误状态灯以及音量条始终优先；语音结束后自动恢复所选灯效。设置保存在设备 /data/xiaozhi/led.conf。当前没有“随播放音乐律动”选项，此页不会用开关假装已支持。</p>
+          <div class="row led-controls">
+            <label for="ledEffect">灯效
+              <select id="ledEffect">
+                <option value="auto">跟随语音（待机熄灭）</option>
+                <option value="solid">常亮</option>
+                <option value="breathe">呼吸</option>
+                <option value="spin">旋转流光</option>
+                <option value="rainbow">环形彩虹</option>
+              </select>
+            </label>
+            <label for="ledColor">颜色
+              <input type="color" id="ledColor" value="#40a0ff" aria-label="灯环颜色">
+            </label>
+            <label for="ledBrightness">亮度 <span id="ledBrightnessVal">80%</span>
+              <input type="range" id="ledBrightness" min="0" max="100" step="1" value="80">
+            </label>
+            <button type="button" id="ledApply" class="primary">应用灯效</button>
+            <button type="button" id="ledAuto">恢复跟随语音</button>
+            <span class="msg" id="ledMsg"></span>
+          </div>
+          <div class="dlg"><span class="sk">当前设置</span><div class="txt" id="ledStatus">—</div></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="card group" id="lifeGroup">
+      <summary>
+        <div><h3>本地生活</h3><p>闹钟与提醒，保存在设备本地，不依赖HA</p></div>
+        <span class="chev">展开</span>
+      </summary>
+      <div class="group-body">
+        <div class="subcard">
+          <h3 class="subhead">本地闹钟 / 提醒</h3>
+          <div id="alarmList"><p class="note">加载中…</p></div>
+          <div class="row">
+            <input type="time" id="alarmTime" value="08:00" aria-label="闹钟时间">
+            <select id="alarmRepeat" aria-label="重复">
+              <option value="daily">每天</option>
+              <option value="workdays">工作日（周一至周五）</option>
+              <option value="weekends">周末</option>
+              <option value="once">仅一次（今天）</option>
+            </select>
+            <input type="text" id="alarmLabel" maxlength="32" placeholder="备注（如 起床/吃药）">
+            <button type="button" id="alarmAdd" class="primary">添加闹钟</button>
+            <span class="msg" id="alarmMsg"></span>
+          </div>
+          <p class="note">闹钟保存在设备 /data，由融合宿主本地判定并走统一扬声器；不依赖 HA。响铃为三组双音提示，当前不提供贪睡/自定义铃声。</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="card group" id="systemGroup">
+      <summary>
+        <div><h3>系统与高级设置</h3><p>音频前端、聆听超时、服务器等进阶参数；不确定请保持默认</p></div>
+        <span class="chev">展开</span>
+      </summary>
+      <div class="group-body">
+        <div class="block">
+          <div class="block-h">高级参数 <span class="tag" id="cfgPath"></span></div>
+          <details class="adv">
+            <summary>展开原始功能参数（谨慎修改）</summary>
+            <div class="fields" id="advanced"></div>
+          </details>
+          <p class="note">这里的参数直接对应设备配置，修改后需要保存并重启才会生效。正常使用只需调整上方总体功能、常用设置和各功能细节。</p>
+        </div>
+        <div class="subcard">
+          <h3 class="subhead">维护操作</h3>
+          <div class="row">
+            <button type="button" id="restart" class="danger">立即重启 xiaozhi</button>
+            <span class="msg" id="restartMsg"></span>
+          </div>
+          <pre class="log" id="restartOut" hidden></pre>
+        </div>
+      </div>
+    </details>
+  </section>
+
+</main>
+
+<!-- 保存栏：只有有改动时才出现，避免用户在长页面找不到“保存” -->
+<div class="save-dock" id="saveDock" role="region" aria-label="保存未生效的配置">
+  <div class="dock-info"><strong>有未保存的配置更改</strong><span class="msg" id="saveMsg">保存并重启后生效</span></div>
+  <div class="dock-actions">
+    <button type="button" id="save">仅保存</button>
+    <button type="button" id="saveRestart" class="primary">保存并重启生效</button>
+  </div>
+</div>
+
+<footer>仅内网访问 · <span id="ver">webui</span></footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+build/
+.zig_cache/
+*.o

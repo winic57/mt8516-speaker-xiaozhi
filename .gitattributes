@@ -1,0 +1,9 @@
+# 统一用 LF：目标是 Linux 设备，脚本/源码带 CRLF 会出问题
+* text=auto eol=lf
+
+# 二进制素材
+*.wav binary
+*.bin binary
+*.zip binary
+*.so binary
+*.o binary

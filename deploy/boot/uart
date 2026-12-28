@@ -1,0 +1,125 @@
+#!/bin/sh
+# uart —— 叮咚 mini2 小智版自愈守护（基于新机原始 V9，仅换助手启动入口）
+#
+# 由 /usr/bin/production_test.sh 在出厂分支拉起；持久化在 /data，不碰 rootfs。
+# 保留已验证的三件事：先清 test_factory 再连 WiFi；adbd 掉线自愈；无 IP 重连 WiFi。
+# 新增：后台执行 /data/xiaozhi/boot_init.sh（音频初始化 → 等网络 → 拉起小智）。
+
+LOG=/data/healer.log
+CONF=/data/etc/wpa_supplicant.conf
+IF=wlan0
+BOOT_INIT=/data/xiaozhi/boot_init.sh
+READY=/data/xiaozhi/.boot_ready
+
+log() { echo "[$(date '+%m-%d %H:%M:%S')] $*" >> "$LOG"; }
+has_ip() { ifconfig "$IF" 2>/dev/null | grep -q "inet addr"; }
+wifi_configured() {
+    [ -r "$CONF" ] && grep -q '^[[:space:]]*network[[:space:]]*=' "$CONF" 2>/dev/null
+}
+
+kill_factory() {
+    if pidof test_factory_dingdong.bin >/dev/null 2>&1; then
+        killall -9 test_factory_dingdong.bin 2>/dev/null
+        log "[xz-uart] 已 kill test_factory"
+        return 0
+    fi
+    return 1
+}
+
+heal_adbd() {
+    if pidof adbd >/dev/null 2>&1; then
+        return 0
+    fi
+    log "[xz-uart] !! adbd 不在 -> 重新拉起"
+    systemctl start android-tools-adbd >/dev/null 2>&1
+    sleep 1
+    if pidof adbd >/dev/null 2>&1; then
+        log "[xz-uart] adbd 已恢复 pid=$(pidof adbd)"
+    else
+        log "[xz-uart] !! adbd 拉起失败, 下次循环重试"
+    fi
+}
+
+restart_wifi() {
+    if ! wifi_configured; then
+        log "[xz-uart] 未配置 WiFi，跳过连接（USB ADB 不受影响）"
+        return 1
+    fi
+    log "[xz-uart] 重起 WiFi (配置 $CONF)"
+    killall -9 wpa_supplicant 2>/dev/null
+    rm -rf /tmp/wpa_supplicant
+    sleep 1
+    wpa_supplicant -i "$IF" -c "$CONF" -B
+    sleep 4
+    udhcpc -i "$IF" -n -t 8 -T 2 >/dev/null 2>&1
+}
+
+log "===== xz-uart 启动 pid=$$ ====="
+heal_adbd
+
+# 1. 等 production_test.sh 把 test_factory 拉起来
+sleep 3
+
+# 2. 必须先掐掉 test_factory，再连 WiFi（原厂写回 SN 会把机器带回正常分支）
+i=0
+while [ $i -lt 6 ]; do
+    kill_factory
+    i=$((i + 1))
+    sleep 1
+done
+if pidof test_factory_dingdong.bin >/dev/null 2>&1; then
+    log "[xz-uart] !! WARN: test_factory 仍存活"
+else
+    log "[xz-uart] test_factory 已清除, 可以安全连 WiFi"
+fi
+
+# 3. 后台启动语音环境初始化，不阻塞 WiFi
+rm -f "$READY"
+log "[xz-uart] 启动 $BOOT_INIT（后台）"
+if [ -x "$BOOT_INIT" ]; then
+    sh "$BOOT_INIT" >> "$LOG" 2>&1 &
+    BOOT_INIT_PID=$!
+    log "[xz-uart] boot_init 已启动 pid=$BOOT_INIT_PID"
+else
+    BOOT_INIT_PID=""
+    log "[xz-uart] !! 缺少 $BOOT_INIT"
+fi
+heal_adbd
+
+# 4. 联网（配置在 /data/etc，不能使用 rootfs 里只读的厂商配置）
+restart_wifi
+if has_ip; then
+    log "[xz-uart] 联网成功: $(ifconfig $IF | grep 'inet addr')"
+else
+    log "[xz-uart] 首轮未拿到 IP, 进入守护循环重试"
+fi
+
+# 5. 守护：持续清 factory、保活 adbd、无 IP 自愈；只核验一次启动结果
+BOOT_DONE=0
+while true; do
+    kill_factory
+    heal_adbd
+    if ! has_ip && wifi_configured; then
+        log "[xz-uart] 无 IP -> 自愈"
+        restart_wifi
+        if has_ip; then
+            log "[xz-uart] 自愈成功: $(ifconfig $IF | grep 'inet addr')"
+        fi
+    fi
+    if [ $BOOT_DONE -eq 0 ]; then
+        BOOT_DONE=1
+        if [ -n "$BOOT_INIT_PID" ]; then
+            i=0
+            # V13 音频初始化实测约 38 秒；给 150 秒覆盖 stop 卡顿 + 网络等待。
+            while [ $i -lt 150 ] && kill -0 "$BOOT_INIT_PID" 2>/dev/null; do
+                i=$((i + 1)); sleep 1
+            done
+            if [ -f "$READY" ]; then
+                log "[xz-uart] boot_init 完成，小智 pid=$(pidof xiaozhi_aarch64 2>/dev/null)"
+            else
+                log "[xz-uart] !! boot_init 未完成/未就绪，见上方日志"
+            fi
+        fi
+    fi
+    sleep 10
+done

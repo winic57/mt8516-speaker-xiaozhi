@@ -1,0 +1,16 @@
+# Host build and transient outputs
+/build/
+/.zig_cache/
+/tmp/
+__pycache__/
+*.pyc
+
+# Local experiment logs (raw captures stay on the workstation)
+artifacts/raw/
+artifacts/*.log
+/artifacts/airplay-bundle*
+/artifacts/airplay-mode-*
+
+# glibc bluetooth helper build outputs
+/bt/bt_audio_helper
+/bt/syslib/
