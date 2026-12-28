@@ -6,6 +6,17 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_core:
+        description: Build core only with fixed TFLM dependency
+        required: true
+        type: choice
+        options: [skip, run]
+        default: skip
+      tflm_dependency_id:
+        description: Fixed TFLM dependency ID
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -82,21 +93,81 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  build-core-manual:
-    name: Build core (manual, external TFLM inputs required)
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+  build-core:
+    name: Build core (manual, fixed TFLM dependency required)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_core == 'run' }}
     runs-on: ubuntu-24.04
     needs: validate
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Explain external dependency requirement
+      - name: Install Zig
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Require fixed TFLM dependency configuration
+        env:
+          TFLM_ARCHIVE_URL: ${{ secrets.TFLM_ARCHIVE_URL }}
+          TFLM_ARCHIVE_SHA256: ${{ secrets.TFLM_ARCHIVE_SHA256 }}
+          TFLM_DEPENDENCY_ID: ${{ vars.TFLM_DEPENDENCY_ID }}
+          REQUESTED_DEPENDENCY_ID: ${{ inputs.tflm_dependency_id }}
         run: |
-          cat <<'MSG'
-          The core build requires compatible TensorFlow Lite Micro headers and
-          dependencies. Configure TFLM_SRC and TFLM_VENDOR in this job before
-          enabling it. The repository intentionally does not guess an
-          unverified TFLM revision.
-          MSG
-          exit 1
+          set -euo pipefail
+          fail() { echo "ERROR: $*" >&2; exit 1; }
+          [[ -n "$TFLM_ARCHIVE_URL" ]] || fail 'TFLM_ARCHIVE_URL is not configured; no approved immutable archive is available.'
+          [[ "$TFLM_ARCHIVE_URL" == https://* ]] || fail 'TFLM_ARCHIVE_URL must use HTTPS.'
+          [[ "$TFLM_ARCHIVE_SHA256" =~ ^[A-Fa-f0-9]{64}$ ]] || fail 'TFLM_ARCHIVE_SHA256 must be a 64-hex SHA-256.'
+          [[ -n "$TFLM_DEPENDENCY_ID" ]] || fail 'TFLM_DEPENDENCY_ID repository variable is not configured.'
+          [[ -n "$REQUESTED_DEPENDENCY_ID" ]] || fail 'Enter tflm_dependency_id; it must match the fixed ID.'
+          [[ "$REQUESTED_DEPENDENCY_ID" == "$TFLM_DEPENDENCY_ID" ]] || fail 'tflm_dependency_id does not match the fixed ID.'
+          printf 'sha256=%s\nid=%s\n' "$TFLM_ARCHIVE_SHA256" "$TFLM_DEPENDENCY_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify fixed TFLM archive
+        env:
+          TFLM_ARCHIVE_URL: ${{ secrets.TFLM_ARCHIVE_URL }}
+          TFLM_ARCHIVE_SHA256: ${{ secrets.TFLM_ARCHIVE_SHA256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p .ci-tflm
+          curl --fail --show-error --location --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors --output .ci-tflm/tflm.tar.gz "$TFLM_ARCHIVE_URL"
+          printf '%s  %s\n' "$TFLM_ARCHIVE_SHA256" .ci-tflm/tflm.tar.gz | sha256sum --check --status || { echo 'ERROR: TFLM archive SHA-256 mismatch; refusing to build.' >&2; exit 1; }
+          tar -tzf .ci-tflm/tflm.tar.gz > .ci-tflm/members.txt
+          ! grep -Eq '(^/|(^|/)\.\.(/|$))' .ci-tflm/members.txt || { echo 'ERROR: unsafe archive paths.' >&2; exit 1; }
+          tar -xzf .ci-tflm/tflm.tar.gz -C .ci-tflm
+          test -d .ci-tflm/tflm-src/third_party/ruy || { echo 'ERROR: missing tflm-src/third_party/ruy.' >&2; exit 1; }
+          test -d .ci-tflm/tflm-vendor/flatbuffers-src/include || { echo 'ERROR: missing flatbuffers headers.' >&2; exit 1; }
+          test -d .ci-tflm/tflm-vendor/gemmlowp || { echo 'ERROR: missing gemmlowp.' >&2; exit 1; }
+
+      - name: Write build metadata
+        env:
+          DEPENDENCY_ID: ${{ vars.TFLM_DEPENDENCY_ID }}
+          DEPENDENCY_SHA256: ${{ secrets.TFLM_ARCHIVE_SHA256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p build-metadata
+          printf '{"repository":"%s","commit":"%s","run_id":"%s","dependency_id":"%s","dependency_archive_sha256":"%s"}\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$DEPENDENCY_ID" "$DEPENDENCY_SHA256" > build-metadata/core-build.json
+
+      - name: Build core with verified TFLM headers
+        env:
+          TFLM_SRC: ${{ github.workspace }}/.ci-tflm/tflm-src
+          TFLM_VENDOR: ${{ github.workspace }}/.ci-tflm/tflm-vendor
+          JOBS: 2
+        run: |
+          set -euo pipefail
+          sh build.sh clean
+          test -x build/xiaozhi_aarch64
+          file build/xiaozhi_aarch64
+          sha256sum build/xiaozhi_aarch64 | awk '{print $1}' > build-metadata/core.sha256
+
+      - name: Upload core artifact and metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaozhi-core-aarch64
+          path: |
+            build/xiaozhi_aarch64
+            build-metadata/core-build.json
+            build-metadata/core.sha256
+          if-no-files-found: error
+          retention-days: 14
