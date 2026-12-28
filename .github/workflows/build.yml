@@ -1,0 +1,102 @@
+name: Build and static checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate scripts and release tree
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(find . -type f -name '*.sh' -not -path './.git/*' -print0)
+
+      - name: Check release tree for accidentally committed secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find . -type f -not -path './.git/*' | grep -Eiq '(^|/)(\.env([.]|$)|.*(id_rsa|private.*key|credentials|password|secret|token)[^/]*$)'; then
+            echo 'Potential secret-named file found; review the release tree.' >&2
+            exit 1
+          fi
+          if grep -RIlE --exclude-dir=.git 'AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}|-----BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY-----' .; then
+            echo 'Potential credential pattern found.' >&2
+            exit 1
+          fi
+
+      - name: Verify hardened WebUI defaults
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -qx 'bind=127.0.0.1' webui/deploy/webui.conf
+          grep -q 'if (trim(g_cfg.web_token).empty()) return false;' webui/src/main.cpp
+          grep -q 'chmod 755 /data/dingdong/factory/uart' deploy/deploy.ps1
+          grep -q 'rm -rf -- "$SRC"' tools/build_airplay_dingdong_backend.sh
+
+  build-webui:
+    name: Build WebUI (AArch64)
+    runs-on: ubuntu-24.04
+    needs: validate
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Zig
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Build WebUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd webui
+          ZIG=zig sh build.sh clean
+          test -x build/dingdong_webui
+          file build/dingdong_webui
+
+      - name: Upload WebUI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaozhi-webui-aarch64
+          path: webui/build/dingdong_webui
+          if-no-files-found: error
+          retention-days: 14
+
+  build-core-manual:
+    name: Build core (manual, external TFLM inputs required)
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    needs: validate
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Explain external dependency requirement
+        run: |
+          cat <<'MSG'
+          The core build requires compatible TensorFlow Lite Micro headers and
+          dependencies. Configure TFLM_SRC and TFLM_VENDOR in this job before
+          enabling it. The repository intentionally does not guess an
+          unverified TFLM revision.
+          MSG
+          exit 1
